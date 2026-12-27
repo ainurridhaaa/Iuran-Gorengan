@@ -127,18 +127,36 @@
     }
     .drawer-panel.open { transform: translateX(0); }
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55);
       z-index: 80; display: none; align-items: flex-end; justify-content: center;
     }
     @media (min-width: 520px) { .modal-backdrop { align-items: center; padding: 16px; } }
     .modal-backdrop.open { display: flex; }
     .modal-card {
-      width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto;
+      width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto;
       background: var(--bg-surface); color: var(--text-main);
-      border-top-left-radius: 20px; border-top-right-radius: 20px;
+      border-top-left-radius: 22px; border-top-right-radius: 22px;
       box-shadow: 0 -8px 30px rgba(0,0,0,0.25);
     }
-    @media (min-width: 520px) { .modal-card { border-radius: 20px; } }
+    @media (min-width: 520px) { .modal-card { border-radius: 22px; } }
+    .fullscreen-modal {
+      position: fixed; inset: 0; z-index: 85; display: none;
+      background: var(--bg-app); justify-content: center;
+    }
+    .fullscreen-modal.open { display: flex; }
+    .fullscreen-modal-inner {
+      width: 100%; max-width: 520px; height: 100%; display: flex; flex-direction: column;
+      background: var(--bg-app); overflow-y: auto;
+    }
+    .calc-btn {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: 14px; font-size: 20px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; height: 52px;
+      user-select: none; transition: transform 0.08s ease;
+    }
+    .calc-btn:active { transform: scale(0.95); }
+    .calc-btn.op { background: var(--bg-surface-2); font-size: 22px; }
+    .calc-btn.eq { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
     .toast {
       position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%) translateY(20px);
       background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 9999px;
@@ -208,6 +226,7 @@
     <main id="mainContent" class="min-h-[60vh]">
       <section id="tabRecords" class="tab-view"></section>
       <section id="tabIuran" class="tab-view hidden"></section>
+      <section id="tabDenda" class="tab-view hidden"></section>
       <section id="tabAnalysis" class="tab-view hidden"></section>
       <section id="tabAccounts" class="tab-view hidden"></section>
       <section id="tabCategories" class="tab-view hidden"></section>
@@ -218,24 +237,32 @@
     </button>
 
     <nav class="nav-bg fixed bottom-0 left-0 right-0 z-20 border-t" style="max-width:520px;margin:0 auto;">
-      <div class="grid grid-cols-5 h-16">
-        <button class="nav-item active flex flex-col items-center justify-center gap-1 text-[11px]" data-tab="records">
+      <div class="grid grid-cols-6 h-16">
+        <button class="nav-item active flex flex-col items-center justify-center gap-1 text-[10px]" data-tab="records">
           <i data-lucide="receipt" class="w-5 h-5"></i><span>Records</span>
         </button>
-        <button class="nav-item flex flex-col items-center justify-center gap-1 text-[11px]" data-tab="iuran">
+        <button class="nav-item flex flex-col items-center justify-center gap-1 text-[10px]" data-tab="iuran">
           <i data-lucide="users" class="w-5 h-5"></i><span>Iuran</span>
         </button>
-        <button class="nav-item flex flex-col items-center justify-center gap-1 text-[11px]" data-tab="analysis">
+        <button class="nav-item flex flex-col items-center justify-center gap-1 text-[10px]" data-tab="denda">
+          <i data-lucide="clock-alert" class="w-5 h-5"></i><span>Denda</span>
+        </button>
+        <button class="nav-item flex flex-col items-center justify-center gap-1 text-[10px]" data-tab="analysis">
           <i data-lucide="pie-chart" class="w-5 h-5"></i><span>Analysis</span>
         </button>
-        <button class="nav-item flex flex-col items-center justify-center gap-1 text-[11px]" data-tab="accounts">
+        <button class="nav-item flex flex-col items-center justify-center gap-1 text-[10px]" data-tab="accounts">
           <i data-lucide="wallet" class="w-5 h-5"></i><span>Accounts</span>
         </button>
-        <button class="nav-item flex flex-col items-center justify-center gap-1 text-[11px]" data-tab="categories">
+        <button class="nav-item flex flex-col items-center justify-center gap-1 text-[10px]" data-tab="categories">
           <i data-lucide="tag" class="w-5 h-5"></i><span>Categories</span>
         </button>
       </div>
     </nav>
+  </div>
+
+  <!-- FULLSCREEN TRANSACTION MODAL (KALKULATOR) -->
+  <div id="txFullscreenModal" class="fullscreen-modal">
+    <div id="txFullscreenInner" class="fullscreen-modal-inner"></div>
   </div>
 
   <!-- DRAWER -->
@@ -287,7 +314,7 @@
     const APP_CONFIG = {
       name: 'Iuran Penikmat Gorengan Mechanical Bandara Sultan Hasanuddin Makassar',
       shortName: 'Iuran Gorengan UPG',
-      version: 'v2.0.0',
+      version: 'v3.0.0',
       author: '@ainurridhaaa',
       superAdmin: 'muhainurridha24@gmail.com',
       defaultDuesAmount: 50000,
@@ -305,13 +332,24 @@
     const THEMES = [
       { id: 'classic-light', name: 'Classic Light', swatch: ['#efefef', '#1a1a1a', '#2e7d32'] },
       { id: 'midnight-dark', name: 'Midnight Dark', swatch: ['#0f172a', '#38bdf8', '#4ade80'] },
+      { id: 'forest-nature', name: 'Forest Nature', swatch: ['#14221a', '#86efac', '#2f4d3c'] },
       { id: 'soft-pastel', name: 'Soft Pastel', swatch: ['#fdf2f4', '#be185d', '#f0c8d2'] },
       { id: 'mint-fresh', name: 'Mint Fresh', swatch: ['#ecfdf5', '#059669', '#a7f3d0'] },
-      { id: 'forest-nature', name: 'Forest Nature', swatch: ['#14221a', '#86efac', '#2f4d3c'] },
       { id: 'ocean-breeze', name: 'Ocean Breeze', swatch: ['#eff6ff', '#1d4ed8', '#bfdbfe'] },
       { id: 'lavender-dream', name: 'Lavender Dream', swatch: ['#f5f3ff', '#6d28d9', '#ddd6fe'] },
       { id: 'warm-espresso', name: 'Warm Espresso', swatch: ['#faf5ef', '#854d0e', '#decbb3'] },
       { id: 'oled-pitch', name: 'OLED Pitch', swatch: ['#000000', '#fbbf24', '#2a2a2a'] }
+    ];
+
+    const COLOR_PALETTE = [
+      '#7c3aed', '#dc2626', '#d97706', '#2563eb', '#db2777', '#16a34a',
+      '#0284c7', '#ea580c', '#4f46e5', '#0d9488', '#65a30d', '#475569'
+    ];
+
+    const ICON_LIST = [
+      'utensils', 'coffee', 'shopping-bag', 'shopping-cart', 'banknote', 'credit-card',
+      'wallet', 'users', 'alert-circle', 'clock', 'car', 'fuel', 'gift', 'home',
+      'smartphone', 'zap', 'heart-pulse', 'award', 'tag', 'refresh-cw', 'plus-circle', 'briefcase'
     ];
 
     const STORAGE_DATA = 'gorengan_upg_data_v2';
@@ -325,15 +363,15 @@
       return {
         admins: [APP_CONFIG.superAdmin],
         members,
-        // dues keyed by "YYYY-MM" -> { memberId: { paid: bool, penalty: bool, date: "YYYY-MM-DD", txDuesId, txPenaltyId } }
         dues: {},
+        penalties: {}, // NEW v3: { "YYYY-MM": { memberId: { count, paidCount, date, accountId, txIds: [] } } }
         accounts: [
           { id: 'acc_kas', name: 'Kas Tunai Gorengan', initialBalance: 0, icon: 'banknote', color: '#15803d' },
           { id: 'acc_bank', name: 'Rekening Transfer', initialBalance: 0, icon: 'credit-card', color: '#1d4ed8' }
         ],
         categories: [
           { id: 'cat_iuran', name: 'Iuran Bulanan', type: 'income', icon: 'users', color: '#15803d' },
-          { id: 'cat_denda', name: 'Denda Keterlambatan', type: 'income', icon: 'alert-circle', color: '#ea580c' },
+          { id: 'cat_denda', name: 'Denda Telat', type: 'income', icon: 'clock', color: '#ea580c' },
           { id: 'cat_lain_in', name: 'Pemasukan Lainnya', type: 'income', icon: 'plus-circle', color: '#0d9488' },
           { id: 'cat_gorengan', name: 'Gorengan', type: 'expense', icon: 'utensils', color: '#c62828' },
           { id: 'cat_kopi', name: 'Kopi & Minuman', type: 'expense', icon: 'coffee', color: '#854d0e' },
@@ -343,13 +381,32 @@
       };
     }
 
-    let data = loadJson(STORAGE_DATA) || createDefaultData();
-    let currentTheme = safeGet(STORAGE_THEME) || 'classic-light';
+    // Pastikan struktur data lama dari v2 selalu kompatibel dengan v3
+    function migrateData(obj) {
+      const def = createDefaultData();
+      if (!obj || typeof obj !== 'object') return def;
+      if (!Array.isArray(obj.admins)) obj.admins = def.admins;
+      if (!Array.isArray(obj.members)) obj.members = def.members;
+      if (!obj.dues || typeof obj.dues !== 'object') obj.dues = {};
+      if (!obj.penalties || typeof obj.penalties !== 'object') obj.penalties = {};
+      if (!Array.isArray(obj.accounts)) obj.accounts = def.accounts;
+      if (!Array.isArray(obj.categories)) obj.categories = def.categories;
+      if (!Array.isArray(obj.transactions)) obj.transactions = [];
+      // Pastikan kategori Denda Telat tetap ada
+      if (!obj.categories.find(c => c.id === 'cat_denda')) {
+        obj.categories.push({ id: 'cat_denda', name: 'Denda Telat', type: 'income', icon: 'clock', color: '#ea580c' });
+      }
+      return obj;
+    }
+
+    let data = migrateData(loadJson(STORAGE_DATA));
+    let currentTheme = safeGet(STORAGE_THEME) || 'forest-nature';
     let currentUserEmail = null;
     let isAdmin = false;
     let activeTab = 'iuran';
     let currentDate = new Date();
     let searchQuery = '';
+    let analysisMode = 'expense'; // 'expense' | 'income'
     let donutChart = null;
     let firebaseDb = null;
     let firebaseAuth = null;
@@ -357,7 +414,6 @@
     let unsubSnap = null;
 
     const MONTHS_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
     function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
     function safeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
@@ -366,6 +422,10 @@
     function uid(p) { return p + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6); }
     function getMonthKey(d = currentDate) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
     function toIso(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+    function toTimeNow() {
+      const now = new Date();
+      return `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    }
     function formatRp(n) {
       const v = Number(n) || 0;
       const abs = Math.abs(v).toLocaleString('id-ID');
@@ -429,6 +489,7 @@
       if (window.lucide) lucide.createIcons();
     }
     function closeModal() { document.getElementById('modalBackdrop').classList.remove('open'); }
+    function closeTxModal() { document.getElementById('txFullscreenModal').classList.remove('open'); }
 
     /* ============ RENDER TAB: RECORDS ============ */
     function renderRecords() {
@@ -436,40 +497,45 @@
       const mKey = getMonthKey(currentDate);
       const q = searchQuery.trim().toLowerCase();
       const list = data.transactions
-        .filter(t => t.date.startsWith(mKey + '-'))
+        .filter(t => (t.date || '').startsWith(mKey + '-'))
         .filter(t => {
           if (!q) return true;
           const cat = getCategory(t.categoryId)?.name || 'transfer';
           const acc = getAccount(t.accountId)?.name || '';
           return `${cat} ${acc} ${t.note || ''}`.toLowerCase().includes(q);
         })
-        .sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
+        .sort((a, b) => (b.date + (b.time || '') + b.id).localeCompare(a.date + (a.time || '') + a.id));
 
       let inc = 0, exp = 0;
       list.forEach(t => { if (t.type === 'income') inc += Number(t.amount) || 0; if (t.type === 'expense') exp += Number(t.amount) || 0; });
 
       el.innerHTML = `
         <div class="header-bg grid grid-cols-3 text-center py-2.5 px-2 border-b border-theme">
-          <div><div class="text-[10px] font-bold muted">PEMASUKAN</div><div class="text-sm font-bold tx-income">${formatRp(inc)}</div></div>
-          <div><div class="text-[10px] font-bold muted">PENGELUARAN</div><div class="text-sm font-bold tx-expense">${formatRp(exp)}</div></div>
-          <div><div class="text-[10px] font-bold muted">SELISIH</div><div class="text-sm font-bold ${inc - exp < 0 ? 'tx-expense' : 'tx-income'}">${formatRp(inc - exp)}</div></div>
+          <div><div class="text-[10px] font-bold muted">EXPENSE</div><div class="text-sm font-bold tx-expense">-${formatRp(exp)}</div></div>
+          <div><div class="text-[10px] font-bold muted">INCOME</div><div class="text-sm font-bold tx-income">${formatRp(inc)}</div></div>
+          <div><div class="text-[10px] font-bold muted">TOTAL</div><div class="text-sm font-bold ${inc - exp < 0 ? 'tx-expense' : 'tx-income'}">${formatRp(inc - exp)}</div></div>
         </div>
         <div class="p-3 space-y-2">
           ${list.length === 0 ? `<div class="surface rounded-2xl border border-theme p-10 text-center text-xs muted">Belum ada transaksi di bulan ini.</div>` :
             list.map(t => {
               const cat = getCategory(t.categoryId);
               const acc = getAccount(t.accountId);
+              const toAcc = t.type === 'transfer' ? getAccount(t.toAccountId) : null;
               const isInc = t.type === 'income';
               const isExp = t.type === 'expense';
+              const title = t.type === 'transfer' ? `${acc?.name || 'Dompet'} → ${toAcc?.name || 'Tujuan'}` : (cat?.name || 'Lainnya');
+              const sub = t.type === 'transfer'
+                ? `${t.date}${t.time ? ' ' + t.time : ''}${t.note ? ' • ' + t.note : ''}`
+                : `${t.date}${t.time ? ' ' + t.time : ''} • ${acc?.name || '-'}${t.note ? ' • ' + t.note : ''}`;
               return `
                 <button type="button" data-tx-id="${t.id}" class="w-full text-left surface rounded-xl border border-theme p-3 flex items-center justify-between gap-3">
                   <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" style="background:${cat?.color || '#1565c0'};">
-                      <i data-lucide="${cat?.icon || 'arrow-left-right'}" class="w-5 h-5"></i>
+                    <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" style="background:${t.type === 'transfer' ? '#1565c0' : (cat?.color || '#64748b')};">
+                      <i data-lucide="${t.type === 'transfer' ? 'arrow-left-right' : (cat?.icon || 'tag')}" class="w-5 h-5"></i>
                     </div>
                     <div class="min-w-0">
-                      <div class="font-semibold text-sm truncate">${esc(cat?.name || 'Transfer')}</div>
-                      <div class="text-[11px] muted truncate">${esc(t.date)} • ${esc(acc?.name || '-')} ${t.note ? '• ' + esc(t.note) : ''}</div>
+                      <div class="font-semibold text-sm truncate">${esc(title)}</div>
+                      <div class="text-[11px] muted truncate">${esc(sub)}</div>
                     </div>
                   </div>
                   <div class="text-sm font-bold shrink-0 ${isInc ? 'tx-income' : (isExp ? 'tx-expense' : 'tx-transfer')}">${isInc ? '+' : (isExp ? '-' : '')}${formatRp(t.amount)}</div>
@@ -491,33 +557,39 @@
       const el = document.getElementById('tabIuran');
       const mKey = getMonthKey(currentDate);
       if (!data.dues[mKey]) data.dues[mKey] = {};
+      if (!data.penalties[mKey]) data.penalties[mKey] = {};
       const mDues = data.dues[mKey];
+      const mPen = data.penalties[mKey];
       const q = searchQuery.trim().toLowerCase();
 
       const members = data.members.filter(m => !q || m.name.toLowerCase().includes(q));
-      let paidCount = 0, penaltyCount = 0;
+      let paidCount = 0, oldPenaltyCount = 0, newPenaltyTotal = 0;
       data.members.forEach(m => {
         const st = mDues[m.id];
-        if (st && st.paid) { paidCount++; if (st.penalty) penaltyCount++; }
+        if (st && st.paid) { paidCount++; if (st.penalty) oldPenaltyCount++; }
+        const pn = mPen[m.id];
+        if (pn && pn.count > 0) newPenaltyTotal += (Number(pn.count) || 0) * APP_CONFIG.defaultPenaltyAmount;
       });
-      const totalCollected = paidCount * APP_CONFIG.defaultDuesAmount + penaltyCount * APP_CONFIG.defaultPenaltyAmount;
+      const totalCollected = paidCount * APP_CONFIG.defaultDuesAmount + oldPenaltyCount * APP_CONFIG.defaultPenaltyAmount + newPenaltyTotal;
 
       el.innerHTML = `
         <div class="header-bg grid grid-cols-3 text-center py-2.5 px-2 border-b border-theme">
           <div><div class="text-[10px] font-bold muted">LUNAS</div><div class="text-sm font-bold tx-income">${paidCount} / ${data.members.length}</div></div>
-          <div><div class="text-[10px] font-bold muted">DENDA</div><div class="text-sm font-bold text-amber-600">${penaltyCount} org</div></div>
+          <div><div class="text-[10px] font-bold muted">TOTAL DENDA</div><div class="text-sm font-bold text-amber-500">${formatRp(oldPenaltyCount * APP_CONFIG.defaultPenaltyAmount + newPenaltyTotal)}</div></div>
           <div><div class="text-[10px] font-bold muted">TERKUMPUL</div><div class="text-sm font-bold tx-income">${formatRp(totalCollected)}</div></div>
         </div>
 
         <div class="p-3 space-y-2.5">
           <div class="flex items-center justify-between px-1">
-            <div class="text-xs font-bold muted">Daftar Iuran (${formatRp(APP_CONFIG.defaultDuesAmount)}/bln + Denda ${formatRp(APP_CONFIG.defaultPenaltyAmount)})</div>
+            <div class="text-xs font-bold muted">Iuran Bulanan (${formatRp(APP_CONFIG.defaultDuesAmount)}/org)</div>
             ${isAdmin ? `<button id="btnAddMember" class="text-[11px] font-bold px-2.5 py-1 rounded-lg btn-accent">+ Anggota</button>` : ''}
           </div>
 
           <div class="grid grid-cols-1 gap-2">
             ${members.map((m, idx) => {
               const st = mDues[m.id] || { paid: false, penalty: false };
+              const pn = mPen[m.id] || { count: 0 };
+              const telatCnt = Number(pn.count) || 0;
               let badge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">Belum Bayar</span>`;
               if (st.paid && st.penalty) badge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Lunas + Denda</span>`;
               else if (st.paid) badge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700">Lunas</span>`;
@@ -527,7 +599,7 @@
                     <div class="w-8 h-8 rounded-full surface-2 flex items-center justify-center text-xs font-bold shrink-0">${idx + 1}</div>
                     <div class="min-w-0">
                       <div class="font-semibold text-sm truncate">${esc(m.name)}</div>
-                      <div class="text-[10px] muted">${st.paid ? `Dibayar ${st.date || mKey}` : 'Belum ada pembayaran'}</div>
+                      <div class="text-[10px] muted">${st.paid ? `Dibayar ${st.date || mKey}` : 'Belum ada pembayaran'}${telatCnt > 0 ? ` • Telat ${telatCnt}x` : ''}</div>
                     </div>
                   </div>
                   ${badge}
@@ -553,7 +625,7 @@
             const nm = document.getElementById('newMemName').value.trim();
             if (!nm) return showToast('Nama tidak boleh kosong');
             data.members.push({ id: uid('m'), name: nm });
-            saveData(); closeModal(); renderIuran(); lucide.createIcons();
+            saveData(); closeModal(); renderAll();
             showToast('Anggota ditambahkan');
           });
         });
@@ -597,10 +669,6 @@
             <span><b>Lunas Iuran Bulanan</b><div class="text-[11px] muted">Otomatis masuk pemasukan ${formatRp(APP_CONFIG.defaultDuesAmount)}</div></span>
             <input id="dmPaid" type="checkbox" ${st.paid ? 'checked' : ''} class="w-5 h-5" />
           </label>
-          <label class="flex items-center justify-between p-3 rounded-xl surface-2 border border-theme cursor-pointer">
-            <span><b>Tambahkan Denda</b><div class="text-[11px] muted">Otomatis masuk pemasukan ${formatRp(APP_CONFIG.defaultPenaltyAmount)}</div></span>
-            <input id="dmPenalty" type="checkbox" ${st.penalty ? 'checked' : ''} class="w-5 h-5" />
-          </label>
           <div>
             <label class="block text-xs font-semibold muted mb-1">Masuk ke Kas / Dompet</label>
             <select id="dmAccount" class="w-full rounded-xl px-3 py-2">
@@ -621,95 +689,209 @@
         const newName = document.getElementById('dmName').value.trim();
         if (newName) m.name = newName;
         const paid = document.getElementById('dmPaid').checked;
-        const penalty = paid ? document.getElementById('dmPenalty').checked : false;
         const accId = document.getElementById('dmAccount').value;
         const dateVal = document.getElementById('dmDate').value || toIso();
 
-        // Hapus transaksi otomatis lama bila ada
         if (st.txDuesId) data.transactions = data.transactions.filter(t => t.id !== st.txDuesId);
-        if (st.txPenaltyId) data.transactions = data.transactions.filter(t => t.id !== st.txPenaltyId);
-
-        let txDuesId = null, txPenaltyId = null;
+        let txDuesId = null;
         if (paid) {
           txDuesId = uid('tx');
           data.transactions.unshift({
             id: txDuesId, type: 'income', amount: APP_CONFIG.defaultDuesAmount,
-            categoryId: 'cat_iuran', accountId: accId, date: dateVal,
+            categoryId: 'cat_iuran', accountId: accId, date: dateVal, time: toTimeNow(),
             note: `Iuran ${m.name} (${mKey})`
           });
         }
-        if (penalty) {
-          txPenaltyId = uid('tx');
-          data.transactions.unshift({
-            id: txPenaltyId, type: 'income', amount: APP_CONFIG.defaultPenaltyAmount,
-            categoryId: 'cat_denda', accountId: accId, date: dateVal,
-            note: `Denda ${m.name} (${mKey})`
-          });
-        }
-
-        data.dues[mKey][memberId] = { paid, penalty, date: dateVal, txDuesId, txPenaltyId };
+        data.dues[mKey][memberId] = { ...st, paid, date: dateVal, txDuesId };
         saveData(); closeModal(); renderAll();
-        showToast('Status iuran & histori pemasukan diperbarui');
+        showToast('Status iuran diperbarui');
       });
     }
 
-    /* ============ RENDER TAB: ANALYSIS ============ */
-    function renderAnalysis() {
-      const el = document.getElementById('tabAnalysis');
+    /* ============ RENDER TAB: DENDA TELAT (KELIPATAN 25K) ============ */
+    function renderDenda() {
+      const el = document.getElementById('tabDenda');
       const mKey = getMonthKey(currentDate);
-      const txs = data.transactions.filter(t => t.date.startsWith(mKey + '-'));
-      const byCat = {};
-      txs.filter(t => t.type === 'expense').forEach(t => {
-        byCat[t.categoryId] = (byCat[t.categoryId] || 0) + (Number(t.amount) || 0);
+      if (!data.penalties[mKey]) data.penalties[mKey] = {};
+      const mPen = data.penalties[mKey];
+      const q = searchQuery.trim().toLowerCase();
+
+      let totalCount = 0;
+      let totalRupiah = 0;
+      data.members.forEach(m => {
+        const cnt = Number(mPen[m.id]?.count) || 0;
+        totalCount += cnt;
+        totalRupiah += cnt * APP_CONFIG.defaultPenaltyAmount;
       });
-      const totalExp = Object.values(byCat).reduce((a, b) => a + b, 0);
-      const totalInc = txs.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
-      const sorted = Object.entries(byCat).map(([cid, amt]) => ({
-        cat: getCategory(cid) || { name: 'Lainnya', color: '#64748b' }, amt
-      })).sort((a, b) => b.amt - a.amt);
+
+      const members = data.members.filter(m => !q || m.name.toLowerCase().includes(q));
 
       el.innerHTML = `
-        <div class="p-4 space-y-4">
-          <div class="grid grid-cols-2 gap-2.5">
-            <div class="surface rounded-2xl border border-theme p-3.5 text-center">
-              <div class="text-[10px] font-bold muted">PEMASUKAN BULAN INI</div>
-              <div class="text-base font-extrabold tx-income mt-1">${formatRp(totalInc)}</div>
-            </div>
-            <div class="surface rounded-2xl border border-theme p-3.5 text-center">
-              <div class="text-[10px] font-bold muted">PENGELUARAN BULAN INI</div>
-              <div class="text-base font-extrabold tx-expense mt-1">${formatRp(totalExp)}</div>
-            </div>
+        <div class="header-bg grid grid-cols-3 text-center py-2.5 px-2 border-b border-theme">
+          <div><div class="text-[10px] font-bold muted">TARIF / TELAT</div><div class="text-sm font-bold">${formatRp(APP_CONFIG.defaultPenaltyAmount)}</div></div>
+          <div><div class="text-[10px] font-bold muted">TOTAL TELAT</div><div class="text-sm font-bold text-amber-500">${totalCount}x</div></div>
+          <div><div class="text-[10px] font-bold muted">TOTAL DENDA</div><div class="text-sm font-bold tx-income">${formatRp(totalRupiah)}</div></div>
+        </div>
+
+        <div class="p-3 space-y-2.5">
+          <div class="text-xs muted px-1">
+            Atur jumlah keterlambatan per anggota di bulan <b>${MONTHS_EN[currentDate.getMonth()]} ${currentDate.getFullYear()}</b>. Setiap <b>+1x</b> otomatis mencatat pemasukan <b>${formatRp(APP_CONFIG.defaultPenaltyAmount)}</b> ke histori <b>Records</b>.
           </div>
-          <div class="surface rounded-2xl border border-theme p-4">
-            <div class="flex items-center justify-between mb-3">
-              <div class="font-bold text-sm">Grafik Pengeluaran</div>
-              <button id="btnPrintPdf" class="text-xs font-bold px-3 py-1.5 rounded-lg btn-accent">Cetak / PDF</button>
-            </div>
-            ${sorted.length === 0 ? `<div class="text-center text-xs muted py-8">Belum ada pengeluaran bulan ini.</div>` : `<div class="relative h-56"><canvas id="donutCanvas"></canvas></div>`}
+
+          <div class="space-y-2">
+            ${members.map((m, idx) => {
+              const rec = mPen[m.id] || { count: 0, txIds: [] };
+              const count = Number(rec.count) || 0;
+              const nom = count * APP_CONFIG.defaultPenaltyAmount;
+              return `
+                <div class="surface rounded-xl border border-theme p-3 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-full surface-2 flex items-center justify-center text-xs font-bold shrink-0">${idx + 1}</div>
+                    <div class="min-w-0">
+                      <div class="font-semibold text-sm truncate">${esc(m.name)}</div>
+                      <div class="text-[11px] ${count > 0 ? 'tx-income font-bold' : 'muted'}">
+                        ${count > 0 ? `${count}x telat • ${formatRp(nom)}` : 'Tidak ada denda'}
+                      </div>
+                    </div>
+                  </div>
+                  ${isAdmin ? `
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" data-pen-dec="${m.id}" class="w-8 h-8 rounded-lg surface-2 border border-theme font-bold text-base flex items-center justify-center" ${count === 0 ? 'disabled style="opacity:0.4;"' : ''}>−</button>
+                      <span class="w-7 text-center text-sm font-extrabold">${count}</span>
+                      <button type="button" data-pen-inc="${m.id}" class="w-8 h-8 rounded-lg btn-accent font-bold text-base flex items-center justify-center">+</button>
+                    </div>
+                  ` : `
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-full ${count > 0 ? 'bg-amber-100 text-amber-800' : 'surface-2 muted'}">${count}x</span>
+                  `}
+                </div>`;
+            }).join('')}
           </div>
         </div>
       `;
 
-      document.getElementById('btnPrintPdf').addEventListener('click', () => {
-        const box = document.getElementById('printReportContainer');
-        const mDues = data.dues[mKey] || {};
-        box.innerHTML = `
-          <div style="font-family:Inter,sans-serif;max-width:720px;margin:0 auto;">
-            <h2>${esc(APP_CONFIG.name)}</h2>
-            <p>Laporan Bulan: <b>${MONTHS_EN[currentDate.getMonth()]} ${currentDate.getFullYear()}</b></p>
-            <p>Total Pemasukan: <b style="color:green">${formatRp(totalInc)}</b> | Total Pengeluaran: <b style="color:red">${formatRp(totalExp)}</b></p>
-            <h3>Status Iuran Anggota</h3>
-            <table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;font-size:12px;">
-              <tr><th>No</th><th>Nama</th><th>Status</th><th>Tanggal</th></tr>
-              ${data.members.map((m, i) => {
-                const st = mDues[m.id] || {};
-                const lbl = st.paid ? (st.penalty ? 'Lunas + Denda' : 'Lunas') : 'Belum Bayar';
-                return `<tr><td>${i+1}</td><td>${esc(m.name)}</td><td>${lbl}</td><td>${st.paid ? (st.date || '-') : '-'}</td></tr>`;
-              }).join('')}
-            </table>
-          </div>`;
-        setTimeout(() => window.print(), 150);
+      el.querySelectorAll('[data-pen-inc]').forEach(btn => {
+        btn.addEventListener('click', () => adjustPenalty(btn.dataset.penInc, 1));
       });
+      el.querySelectorAll('[data-pen-dec]').forEach(btn => {
+        btn.addEventListener('click', () => adjustPenalty(btn.dataset.penDec, -1));
+      });
+    }
+
+    function adjustPenalty(memberId, delta) {
+      if (!isAdmin) return showToast('Login Admin untuk mengubah denda');
+      const m = data.members.find(x => x.id === memberId); if (!m) return;
+      const mKey = getMonthKey(currentDate);
+      if (!data.penalties[mKey]) data.penalties[mKey] = {};
+      if (!data.penalties[mKey][memberId]) data.penalties[mKey][memberId] = { count: 0, txIds: [] };
+
+      const rec = data.penalties[mKey][memberId];
+      if (!Array.isArray(rec.txIds)) rec.txIds = [];
+      const defaultAcc = data.accounts[0]?.id || 'acc_kas';
+
+      if (delta > 0) {
+        rec.count = (Number(rec.count) || 0) + 1;
+        const txId = uid('tx');
+        rec.txIds.push(txId);
+        data.transactions.unshift({
+          id: txId,
+          type: 'income',
+          amount: APP_CONFIG.defaultPenaltyAmount,
+          categoryId: 'cat_denda',
+          accountId: defaultAcc,
+          date: toIso(),
+          time: toTimeNow(),
+          note: `Denda Telat ke-${rec.count} ${m.name} (${mKey})`
+        });
+        showToast(`+1 denda telat ${m.name} (${formatRp(APP_CONFIG.defaultPenaltyAmount)})`);
+      } else if (delta < 0 && rec.count > 0) {
+        rec.count -= 1;
+        const removedTxId = rec.txIds.pop();
+        if (removedTxId) {
+          data.transactions = data.transactions.filter(t => t.id !== removedTxId);
+        }
+        showToast(`-1 denda telat ${m.name}`);
+      }
+
+      saveData();
+      renderAll();
+    }
+
+    /* ============ RENDER TAB: ANALYSIS + UNDUH LAPORAN PNG/PDF ============ */
+    function renderAnalysis() {
+      const el = document.getElementById('tabAnalysis');
+      const mKey = getMonthKey(currentDate);
+      const txs = data.transactions.filter(t => (t.date || '').startsWith(mKey + '-'));
+      const totalExp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalInc = txs.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+
+      const byCat = {};
+      txs.filter(t => t.type === analysisMode).forEach(t => {
+        byCat[t.categoryId] = (byCat[t.categoryId] || 0) + (Number(t.amount) || 0);
+      });
+      const modeTotal = Object.values(byCat).reduce((a, b) => a + b, 0);
+      const sorted = Object.entries(byCat).map(([cid, amt]) => ({
+        cat: getCategory(cid) || { name: 'Lainnya', color: '#64748b', icon: 'tag' }, amt
+      })).sort((a, b) => b.amt - a.amt);
+
+      el.innerHTML = `
+        <div class="header-bg grid grid-cols-3 text-center py-2.5 px-2 border-b border-theme">
+          <div><div class="text-[10px] font-bold muted">EXPENSE</div><div class="text-sm font-bold tx-expense">${formatRp(totalExp)}</div></div>
+          <div><div class="text-[10px] font-bold muted">INCOME</div><div class="text-sm font-bold tx-income">${formatRp(totalInc)}</div></div>
+          <div><div class="text-[10px] font-bold muted">TOTAL</div><div class="text-sm font-bold ${totalInc - totalExp < 0 ? 'tx-expense' : 'tx-income'}">${formatRp(totalInc - totalExp)}</div></div>
+        </div>
+
+        <div class="p-4 space-y-4">
+          <div class="flex items-center gap-2">
+            <select id="selAnalysisMode" class="flex-1 rounded-xl px-3 py-2 text-xs font-bold">
+              <option value="expense" ${analysisMode === 'expense' ? 'selected' : ''}>EXPENSE OVERVIEW</option>
+              <option value="income" ${analysisMode === 'income' ? 'selected' : ''}>INCOME OVERVIEW</option>
+            </select>
+            <button id="btnOpenReportModal" class="flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl btn-accent shrink-0">
+              <i data-lucide="download" class="w-4 h-4"></i> Unduh Laporan
+            </button>
+          </div>
+
+          <div class="surface rounded-2xl border border-theme p-4">
+            ${sorted.length === 0 ? `<div class="text-center text-xs muted py-10">Belum ada data ${analysisMode === 'expense' ? 'pengeluaran' : 'pemasukan'} bulan ini.</div>` : `
+              <div class="grid grid-cols-1 gap-4 items-center">
+                <div class="relative h-52"><canvas id="donutCanvas"></canvas></div>
+              </div>
+            `}
+          </div>
+
+          ${sorted.length > 0 ? `
+            <div class="space-y-2">
+              ${sorted.map(s => {
+                const pct = modeTotal > 0 ? (s.amt / modeTotal * 100) : 0;
+                return `
+                  <div class="surface rounded-2xl border border-theme p-3.5">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-full flex items-center justify-center text-white shrink-0" style="background:${s.cat.color};">
+                          <i data-lucide="${s.cat.icon || 'tag'}" class="w-4 h-4"></i>
+                        </div>
+                        <span class="font-bold text-sm truncate">${esc(s.cat.name)}</span>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <div class="text-sm font-bold ${analysisMode === 'expense' ? 'tx-expense' : 'tx-income'}">${analysisMode === 'expense' ? '-' : '+'}${formatRp(s.amt)}</div>
+                        <div class="text-[11px] muted">${pct.toFixed(1)}%</div>
+                      </div>
+                    </div>
+                    <div class="w-full h-2 rounded-full surface-2 overflow-hidden">
+                      <div class="h-full rounded-full" style="width:${pct.toFixed(1)}%;background:${s.cat.color};"></div>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      document.getElementById('selAnalysisMode').addEventListener('change', e => {
+        analysisMode = e.target.value; renderAnalysis(); if (window.lucide) lucide.createIcons();
+      });
+
+      document.getElementById('btnOpenReportModal').addEventListener('click', () => openReportModal());
 
       if (sorted.length > 0 && window.Chart) {
         if (donutChart) donutChart.destroy();
@@ -717,113 +899,604 @@
           type: 'doughnut',
           data: {
             labels: sorted.map(s => s.cat.name),
-            datasets: [{ data: sorted.map(s => s.amt), backgroundColor: sorted.map(s => s.cat.color) }]
+            datasets: [{ data: sorted.map(s => s.amt), backgroundColor: sorted.map(s => s.cat.color), borderWidth: 2, borderColor: 'transparent' }]
           },
-          options: { responsive: true, maintainAspectRatio: false }
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: { legend: { position: 'right', labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-main').trim(), boxWidth: 12, font: { size: 11 } } } }
+          }
         });
       }
     }
 
-    /* ============ RENDER TAB: ACCOUNTS & CATEGORIES ============ */
+    function openReportModal() {
+      const mKey = getMonthKey(currentDate);
+      const txs = data.transactions.filter(t => (t.date || '').startsWith(mKey + '-'));
+      const totalExp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalInc = txs.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+
+      let selectedPeriod = 'monthly';
+      const periodOpts = [
+        { id: 'weekly', label: 'Mingguan' },
+        { id: 'monthly', label: 'Bulanan' },
+        { id: '3m', label: '3 Bulan' },
+        { id: '6m', label: '6 Bulan' },
+        { id: 'yearly', label: 'Tahunan' }
+      ];
+
+      const getFilteredTxs = (p) => {
+        const ref = new Date(currentDate);
+        if (p === 'monthly') return data.transactions.filter(t => (t.date || '').startsWith(getMonthKey(ref) + '-'));
+        if (p === 'yearly') return data.transactions.filter(t => (t.date || '').startsWith(ref.getFullYear() + '-'));
+        const now = new Date();
+        const days = p === 'weekly' ? 7 : (p === '3m' ? 90 : 180);
+        const cutoff = new Date(now.getTime() - days * 86400000);
+        return data.transactions.filter(t => t.date && new Date(t.date) >= cutoff);
+      };
+
+      const renderInner = () => {
+        const list = getFilteredTxs(selectedPeriod);
+        const pInc = list.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const pExp = list.filter(t => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const label = periodOpts.find(x => x.id === selectedPeriod)?.label || 'Bulanan';
+
+        openModal(`
+          <div class="p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-base">Unduh Laporan Visual</div>
+              <button onclick="closeModal()" class="p-1 muted"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div>
+              <div class="text-xs font-semibold muted mb-2">Periode Laporan</div>
+              <div class="grid grid-cols-3 gap-2">
+                ${periodOpts.map(o => `
+                  <button type="button" data-rp-period="${o.id}" class="py-2 px-2 rounded-xl text-xs font-bold ${selectedPeriod === o.id ? 'btn-accent' : 'surface-2 border border-theme'}">${o.label}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="p-3.5 rounded-2xl surface-2 border border-theme">
+              <div class="flex items-center justify-between text-xs mb-2">
+                <span class="font-bold">${label} (${MONTHS_EN[currentDate.getMonth()]} ${currentDate.getFullYear()})</span>
+                <span class="muted">${list.length} transaksi</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="p-2 rounded-xl surface"><div class="text-[9px] font-bold muted">PEMASUKAN</div><div class="text-xs font-extrabold tx-income mt-0.5">${formatRp(pInc)}</div></div>
+                <div class="p-2 rounded-xl surface"><div class="text-[9px] font-bold muted">PENGELUARAN</div><div class="text-xs font-extrabold tx-expense mt-0.5">${formatRp(pExp)}</div></div>
+                <div class="p-2 rounded-xl surface"><div class="text-[9px] font-bold muted">SELISIH</div><div class="text-xs font-extrabold ${pInc - pExp < 0 ? 'tx-expense' : 'tx-income'} mt-0.5">${formatRp(pInc - pExp)}</div></div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="btnDownloadPng" class="flex items-center justify-center gap-1.5 py-3 rounded-xl font-bold btn-accent text-xs">
+                <i data-lucide="image" class="w-4 h-4"></i> Download PNG
+              </button>
+              <button id="btnSavePdf" class="flex items-center justify-center gap-1.5 py-3 rounded-xl font-bold surface-2 border border-theme text-xs">
+                <i data-lucide="file-text" class="w-4 h-4"></i> Simpan PDF
+              </button>
+            </div>
+          </div>
+        `);
+
+        document.querySelectorAll('[data-rp-period]').forEach(b => {
+          b.addEventListener('click', () => { selectedPeriod = b.dataset.rpPeriod; renderInner(); });
+        });
+
+        document.getElementById('btnDownloadPng').addEventListener('click', () => {
+          exportVisualPng(list, label, pInc, pExp);
+        });
+
+        document.getElementById('btnSavePdf').addEventListener('click', () => {
+          const box = document.getElementById('printReportContainer');
+          const mDues = data.dues[mKey] || {};
+          const mPen = data.penalties[mKey] || {};
+          box.innerHTML = `
+            <div style="font-family:Inter,sans-serif;max-width:720px;margin:0 auto;">
+              <h2>${esc(APP_CONFIG.name)}</h2>
+              <p>Laporan: <b>${label}</b> (${MONTHS_EN[currentDate.getMonth()]} ${currentDate.getFullYear()})</p>
+              <p>Total Pemasukan: <b style="color:green">${formatRp(pInc)}</b> | Total Pengeluaran: <b style="color:red">${formatRp(pExp)}</b> | Selisih: <b>${formatRp(pInc - pExp)}</b></p>
+              <h3>Status Iuran &amp; Denda Anggota (${mKey})</h3>
+              <table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;font-size:12px;">
+                <tr><th>No</th><th>Nama</th><th>Status Iuran</th><th>Denda Telat</th><th>Nominal Denda</th></tr>
+                ${data.members.map((m, i) => {
+                  const st = mDues[m.id] || {};
+                  const pn = Number(mPen[m.id]?.count) || 0;
+                  const lbl = st.paid ? 'Lunas' : 'Belum Bayar';
+                  return `<tr><td>${i+1}</td><td>${esc(m.name)}</td><td>${lbl}</td><td>${pn}x</td><td>${formatRp(pn * APP_CONFIG.defaultPenaltyAmount)}</td></tr>`;
+                }).join('')}
+              </table>
+            </div>`;
+          closeModal();
+          setTimeout(() => window.print(), 150);
+        });
+      };
+
+      renderInner();
+    }
+
+    function exportVisualPng(list, periodLabel, inc, exp) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 900; canvas.height = 1040;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#14221a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#e8f5e9';
+      ctx.font = 'bold 34px Inter, sans-serif';
+      ctx.fillText('Iuran Gorengan UPG', 48, 72);
+      ctx.font = '20px Inter, sans-serif';
+      ctx.fillStyle = '#98b5a2';
+      ctx.fillText(`Laporan ${periodLabel} • ${MONTHS_EN[currentDate.getMonth()]} ${currentDate.getFullYear()}`, 48, 108);
+
+      // Summary cards
+      const cards = [
+        { t: 'PEMASUKAN', v: formatRp(inc), c: '#86efac' },
+        { t: 'PENGELUARAN', v: formatRp(exp), c: '#fca5a5' },
+        { t: 'SELISIH', v: formatRp(inc - exp), c: (inc - exp) < 0 ? '#fca5a5' : '#86efac' }
+      ];
+      cards.forEach((cd, i) => {
+        const x = 48 + i * 276;
+        ctx.fillStyle = '#1d3126';
+        ctx.fillRect(x, 140, 256, 110);
+        ctx.fillStyle = '#98b5a2';
+        ctx.font = 'bold 16px Inter, sans-serif';
+        ctx.fillText(cd.t, x + 20, 178);
+        ctx.fillStyle = cd.c;
+        ctx.font = 'bold 26px Inter, sans-serif';
+        ctx.fillText(cd.v, x + 20, 222);
+      });
+
+      // Top expense categories
+      const byCat = {};
+      list.filter(t => t.type === 'expense').forEach(t => {
+        byCat[t.categoryId] = (byCat[t.categoryId] || 0) + (Number(t.amount) || 0);
+      });
+      const sorted = Object.entries(byCat).map(([cid, amt]) => ({
+        name: getCategory(cid)?.name || 'Lainnya', color: getCategory(cid)?.color || '#38bdf8', amt
+      })).sort((a, b) => b.amt - a.amt).slice(0, 6);
+
+      ctx.fillStyle = '#e8f5e9';
+      ctx.font = 'bold 24px Inter, sans-serif';
+      ctx.fillText('Top Pengeluaran', 48, 310);
+
+      let y = 345;
+      if (sorted.length === 0) {
+        ctx.fillStyle = '#98b5a2';
+        ctx.font = '20px Inter, sans-serif';
+        ctx.fillText('Belum ada pengeluaran di periode ini.', 48, y + 10);
+      } else {
+        sorted.forEach(s => {
+          const pct = exp > 0 ? s.amt / exp : 0;
+          ctx.fillStyle = '#1d3126';
+          ctx.fillRect(48, y, 804, 62);
+          ctx.fillStyle = s.color;
+          ctx.fillRect(48, y, Math.max(12, 804 * pct), 62);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 20px Inter, sans-serif';
+          ctx.fillText(s.name, 68, y + 38);
+          ctx.textAlign = 'right';
+          ctx.fillText(`${formatRp(s.amt)} (${(pct*100).toFixed(1)}%)`, 832, y + 38);
+          ctx.textAlign = 'left';
+          y += 74;
+        });
+      }
+
+      // Saldo dompet
+      ctx.fillStyle = '#e8f5e9';
+      ctx.font = 'bold 24px Inter, sans-serif';
+      ctx.fillText('Saldo Kas Saat Ini', 48, 830);
+      let ay = 865;
+      data.accounts.slice(0, 4).forEach(a => {
+        ctx.fillStyle = '#1d3126';
+        ctx.fillRect(48, ay, 804, 50);
+        ctx.fillStyle = '#e8f5e9';
+        ctx.font = 'bold 19px Inter, sans-serif';
+        ctx.fillText(a.name, 68, ay + 32);
+        ctx.fillStyle = '#86efac';
+        ctx.textAlign = 'right';
+        ctx.fillText(formatRp(computeAccountBalance(a.id)), 832, ay + 32);
+        ctx.textAlign = 'left';
+        ay += 60;
+      });
+
+      const a = document.createElement('a');
+      a.download = `laporan-gorengan-upg-${periodLabel.toLowerCase()}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      showToast('Laporan PNG berhasil diunduh');
+    }
+
+    /* ============ RENDER TAB: ACCOUNTS (TAMBAH/EDIT/HAPUS DOMPET) ============ */
     function renderAccounts() {
       const el = document.getElementById('tabAccounts');
-      const total = data.accounts.reduce((s, a) => s + computeAccountBalance(a.id), 0);
+      const totalExpAll = data.transactions.filter(t => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalIncAll = data.transactions.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalBal = data.accounts.reduce((s, a) => s + computeAccountBalance(a.id), 0);
+
       el.innerHTML = `
-        <div class="p-4 space-y-3">
-          <div class="surface rounded-2xl border border-theme p-4 text-center">
-            <div class="text-[10px] font-bold muted">TOTAL SALDO KAS</div>
-            <div class="text-2xl font-extrabold mt-1 ${total < 0 ? 'tx-expense' : 'tx-income'}">${formatRp(total)}</div>
+        <div class="p-4 space-y-4">
+          <div class="font-bold text-base">Overall</div>
+          <div class="surface rounded-2xl border border-theme p-4 text-center space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <div><div class="text-[10px] font-bold muted">EXPENSE SO FAR</div><div class="text-sm font-extrabold tx-expense mt-0.5">-${formatRp(totalExpAll)}</div></div>
+              <div><div class="text-[10px] font-bold muted">INCOME SO FAR</div><div class="text-sm font-extrabold tx-income mt-0.5">${formatRp(totalIncAll)}</div></div>
+            </div>
+            <div class="border-t border-theme pt-3">
+              <div class="text-[10px] font-bold muted">TOTAL BALANCE</div>
+              <div class="text-2xl font-extrabold mt-0.5 ${totalBal < 0 ? 'tx-expense' : 'tx-income'}">${formatRp(totalBal)}</div>
+            </div>
           </div>
-          ${data.accounts.map(a => `
-            <div class="surface rounded-2xl border border-theme p-3.5 flex items-center justify-between">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white" style="background:${a.color};"><i data-lucide="${a.icon}" class="w-5 h-5"></i></div>
-                <div class="font-bold text-sm">${esc(a.name)}</div>
-              </div>
-              <div class="font-bold text-sm tx-income">${formatRp(computeAccountBalance(a.id))}</div>
-            </div>`).join('')}
+
+          <div class="flex items-center justify-between">
+            <div class="font-bold text-base">Accounts</div>
+            ${isAdmin ? `<button id="btnAddAccount" class="text-xs font-bold px-3 py-1.5 rounded-xl btn-accent">+ Tambah Dompet</button>` : ''}
+          </div>
+
+          <div class="space-y-2.5">
+            ${data.accounts.map(a => `
+              <div class="surface rounded-2xl border border-theme p-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-11 h-11 rounded-xl flex items-center justify-center text-white shrink-0" style="background:${a.color};">
+                    <i data-lucide="${a.icon || 'wallet'}" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-bold text-sm truncate">${esc(a.name)}</div>
+                    <div class="text-xs muted">Balance: <b class="${computeAccountBalance(a.id) < 0 ? 'tx-expense' : 'tx-income'}">${formatRp(computeAccountBalance(a.id))}</b></div>
+                  </div>
+                </div>
+                ${isAdmin ? `<button type="button" data-edit-acc="${a.id}" class="p-2 rounded-lg hover:opacity-70 muted"><i data-lucide="more-horizontal" class="w-5 h-5"></i></button>` : ''}
+              </div>`).join('')}
+          </div>
         </div>`;
+
+      const addBtn = document.getElementById('btnAddAccount');
+      if (addBtn) addBtn.addEventListener('click', () => openAccountModal(null));
+      el.querySelectorAll('[data-edit-acc]').forEach(b => b.addEventListener('click', () => openAccountModal(b.dataset.editAcc)));
     }
 
+    function openAccountModal(editId = null) {
+      const ex = editId ? data.accounts.find(a => a.id === editId) : null;
+      let selColor = ex?.color || '#15803d';
+      let selIcon = ex?.icon || 'wallet';
+
+      const draw = () => {
+        openModal(`
+          <div class="p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white" style="background:${selColor};"><i data-lucide="${selIcon}" class="w-5 h-5"></i></div>
+                <div><div class="font-bold text-base">${ex ? 'Edit Dompet' : 'Tambah Dompet'}</div></div>
+              </div>
+              <button onclick="closeModal()" class="p-1 muted"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold muted mb-1">Nama Dompet / Rekening</label>
+              <input id="accName" type="text" value="${esc(ex?.name || '')}" placeholder="Contoh: BSI, Cash, Mandiri" class="w-full rounded-xl px-3.5 py-2.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold muted mb-1">Saldo Awal (Rp)</label>
+              <input id="accInit" type="number" value="${ex ? ex.initialBalance : 0}" class="w-full rounded-xl px-3.5 py-2.5 text-sm" />
+            </div>
+            <div>
+              <div class="text-xs font-semibold muted mb-1.5">Warna</div>
+              <div class="flex flex-wrap gap-2">
+                ${COLOR_PALETTE.map(c => `<button type="button" data-ac-col="${c}" class="w-8 h-8 rounded-full ${selColor === c ? 'ring-2 ring-offset-2 ring-white' : ''}" style="background:${c};"></button>`).join('')}
+              </div>
+            </div>
+            <div>
+              <div class="text-xs font-semibold muted mb-1.5">Ikon</div>
+              <div class="grid grid-cols-6 gap-2 max-h-36 overflow-y-auto p-1">
+                ${ICON_LIST.map(ic => `<button type="button" data-ac-ic="${ic}" class="h-10 rounded-xl flex items-center justify-center ${selIcon === ic ? 'btn-accent' : 'surface-2 border border-theme'}"><i data-lucide="${ic}" class="w-4 h-4"></i></button>`).join('')}
+              </div>
+            </div>
+            <div class="flex gap-2 pt-1">
+              ${ex && data.accounts.length > 1 ? `<button id="accDel" class="px-4 py-2.5 rounded-xl font-bold tx-expense surface-2 border border-theme text-sm">Hapus</button>` : ''}
+              <button id="accSave" class="flex-1 py-2.5 rounded-xl font-bold btn-accent text-sm">Simpan</button>
+            </div>
+          </div>
+        `);
+        const nmVal = () => document.getElementById('accName')?.value || '';
+        const inVal = () => document.getElementById('accInit')?.value || 0;
+        document.querySelectorAll('[data-ac-col]').forEach(b => b.addEventListener('click', () => {
+          const n = nmVal(), iv = inVal(); selColor = b.dataset.acCol; draw();
+          document.getElementById('accName').value = n; document.getElementById('accInit').value = iv;
+        }));
+        document.querySelectorAll('[data-ac-ic]').forEach(b => b.addEventListener('click', () => {
+          const n = nmVal(), iv = inVal(); selIcon = b.dataset.acIc; draw();
+          document.getElementById('accName').value = n; document.getElementById('accInit').value = iv;
+        }));
+        document.getElementById('accSave').addEventListener('click', () => {
+          const nm = document.getElementById('accName').value.trim();
+          if (!nm) return showToast('Nama dompet wajib diisi');
+          const iv = Number(document.getElementById('accInit').value) || 0;
+          if (ex) { ex.name = nm; ex.initialBalance = iv; ex.color = selColor; ex.icon = selIcon; }
+          else data.accounts.push({ id: uid('acc'), name: nm, initialBalance: iv, color: selColor, icon: selIcon });
+          saveData(); closeModal(); renderAll(); showToast('Dompet disimpan');
+        });
+        const delBtn = document.getElementById('accDel');
+        if (delBtn) delBtn.addEventListener('click', () => {
+          data.accounts = data.accounts.filter(a => a.id !== ex.id);
+          saveData(); closeModal(); renderAll(); showToast('Dompet dihapus');
+        });
+      };
+      draw();
+    }
+
+    /* ============ RENDER TAB: CATEGORIES (DIPISAH + WARNA & IKON) ============ */
     function renderCategories() {
       const el = document.getElementById('tabCategories');
-      el.innerHTML = `
-        <div class="p-4 space-y-3">
-          <div class="font-bold text-sm">Daftar Kategori</div>
-          ${data.categories.map(c => `
-            <div class="surface rounded-xl border border-theme p-3 flex items-center justify-between">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-full flex items-center justify-center text-white" style="background:${c.color};"><i data-lucide="${c.icon}" class="w-4 h-4"></i></div>
-                <span class="font-semibold text-sm">${esc(c.name)}</span>
-              </div>
-              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded surface-2 muted">${c.type}</span>
-            </div>`).join('')}
+      const incCats = data.categories.filter(c => c.type === 'income');
+      const expCats = data.categories.filter(c => c.type === 'expense');
+
+      const sectionHtml = (title, type, list) => `
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="font-bold text-sm">${title} (${list.length})</div>
+            ${isAdmin ? `<button type="button" data-add-cat="${type}" class="text-xs font-bold px-3 py-1 rounded-xl surface-2 border border-theme">+ Tambah</button>` : ''}
+          </div>
+          <div class="surface rounded-2xl border border-theme divide-y divide-theme overflow-hidden">
+            ${list.map(c => `
+              <div class="p-3 flex items-center justify-between">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" style="background:${c.color};">
+                    <i data-lucide="${c.icon || 'tag'}" class="w-5 h-5"></i>
+                  </div>
+                  <span class="font-semibold text-sm truncate">${esc(c.name)}</span>
+                </div>
+                ${isAdmin ? `<button type="button" data-edit-cat="${c.id}" class="p-2 muted"><i data-lucide="more-horizontal" class="w-5 h-5"></i></button>` : ''}
+              </div>`).join('')}
+          </div>
         </div>`;
+
+      el.innerHTML = `<div class="p-4 space-y-5">${sectionHtml('Income categories', 'income', incCats)}${sectionHtml('Expense categories', 'expense', expCats)}</div>`;
+      el.querySelectorAll('[data-add-cat]').forEach(b => b.addEventListener('click', () => openCategoryModal(null, b.dataset.addCat)));
+      el.querySelectorAll('[data-edit-cat]').forEach(b => b.addEventListener('click', () => openCategoryModal(b.dataset.editCat)));
     }
 
+    function openCategoryModal(editId = null, defaultType = 'expense') {
+      const ex = editId ? data.categories.find(c => c.id === editId) : null;
+      const type = ex ? ex.type : defaultType;
+      let selColor = ex?.color || '#16a34a';
+      let selIcon = ex?.icon || 'tag';
+
+      const draw = () => {
+        openModal(`
+          <div class="p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-full flex items-center justify-center text-white" style="background:${selColor};"><i data-lucide="${selIcon}" class="w-5 h-5"></i></div>
+                <div>
+                  <div class="font-bold text-base">${ex ? 'Edit Kategori' : 'Tambah Kategori'}</div>
+                  <div class="text-xs muted capitalize">${type}</div>
+                </div>
+              </div>
+              <button onclick="closeModal()" class="p-1 muted"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold muted mb-1">Nama Kategori</label>
+              <input id="catName" type="text" value="${esc(ex?.name || '')}" placeholder="Nama kategori" class="w-full rounded-xl px-3.5 py-2.5 text-sm" />
+            </div>
+            <div>
+              <div class="text-xs font-semibold muted mb-1.5">Warna</div>
+              <div class="flex flex-wrap gap-2">
+                ${COLOR_PALETTE.map(c => `<button type="button" data-ct-col="${c}" class="w-8 h-8 rounded-full ${selColor === c ? 'ring-2 ring-offset-2 ring-white' : ''}" style="background:${c};"></button>`).join('')}
+              </div>
+            </div>
+            <div>
+              <div class="text-xs font-semibold muted mb-1.5">Ikon</div>
+              <div class="grid grid-cols-6 gap-2 max-h-36 overflow-y-auto p-1">
+                ${ICON_LIST.map(ic => `<button type="button" data-ct-ic="${ic}" class="h-10 rounded-xl flex items-center justify-center ${selIcon === ic ? 'btn-accent' : 'surface-2 border border-theme'}"><i data-lucide="${ic}" class="w-4 h-4"></i></button>`).join('')}
+              </div>
+            </div>
+            <div class="flex gap-2 pt-1">
+              ${ex ? `<button id="catDel" class="px-4 py-2.5 rounded-xl font-bold tx-expense surface-2 border border-theme text-sm">Hapus</button>` : ''}
+              <button id="catSave" class="flex-1 py-2.5 rounded-xl font-bold btn-accent text-sm">Simpan</button>
+            </div>
+          </div>
+        `);
+        const nmVal = () => document.getElementById('catName')?.value || '';
+        document.querySelectorAll('[data-ct-col]').forEach(b => b.addEventListener('click', () => {
+          const n = nmVal(); selColor = b.dataset.ctCol; draw(); document.getElementById('catName').value = n;
+        }));
+        document.querySelectorAll('[data-ct-ic]').forEach(b => b.addEventListener('click', () => {
+          const n = nmVal(); selIcon = b.dataset.ctIc; draw(); document.getElementById('catName').value = n;
+        }));
+        document.getElementById('catSave').addEventListener('click', () => {
+          const nm = document.getElementById('catName').value.trim();
+          if (!nm) return showToast('Nama kategori wajib diisi');
+          if (ex) { ex.name = nm; ex.color = selColor; ex.icon = selIcon; }
+          else data.categories.push({ id: uid('cat'), name: nm, type, color: selColor, icon: selIcon });
+          saveData(); closeModal(); renderAll(); showToast('Kategori disimpan');
+        });
+        const delBtn = document.getElementById('catDel');
+        if (delBtn) delBtn.addEventListener('click', () => {
+          data.categories = data.categories.filter(c => c.id !== ex.id);
+          saveData(); closeModal(); renderAll(); showToast('Kategori dihapus');
+        });
+      };
+      draw();
+    }
+
+    /* ============ FULLSCREEN TX MODAL DENGAN KALKULATOR & TRANSFER ============ */
     function openTxModal(editId = null) {
       const ex = editId ? data.transactions.find(t => t.id === editId) : null;
-      openModal(`
-        <div class="p-5 space-y-3 text-sm">
-          <div class="flex items-center justify-between">
-            <div class="font-bold text-base">${ex ? 'Edit Transaksi' : 'Tambah Transaksi'}</div>
-            <button onclick="closeModal()" class="p-1 muted"><i data-lucide="x" class="w-5 h-5"></i></button>
-          </div>
-          <select id="txType" class="w-full rounded-xl px-3 py-2 font-bold">
-            <option value="expense" ${ex?.type === 'expense' ? 'selected' : ''}>Pengeluaran</option>
-            <option value="income" ${ex?.type === 'income' ? 'selected' : ''}>Pemasukan</option>
-          </select>
-          <input id="txAmount" type="number" placeholder="Nominal (Rp)" value="${ex ? ex.amount : ''}" class="w-full rounded-xl px-3.5 py-2 font-bold" />
-          <select id="txCat" class="w-full rounded-xl px-3 py-2">
-            ${data.categories.map(c => `<option value="${c.id}" ${ex?.categoryId === c.id ? 'selected' : ''}>${esc(c.name)} (${c.type})</option>`).join('')}
-          </select>
-          <select id="txAcc" class="w-full rounded-xl px-3 py-2">
-            ${data.accounts.map(a => `<option value="${a.id}" ${ex?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
-          </select>
-          <input id="txDate" type="date" value="${ex ? ex.date : toIso()}" class="w-full rounded-xl px-3 py-2" />
-          <input id="txNote" type="text" placeholder="Catatan" value="${ex ? esc(ex.note || '') : ''}" class="w-full rounded-xl px-3.5 py-2" />
-          <div class="flex gap-2 pt-2">
-            ${ex ? `<button id="txDel" class="px-4 py-2.5 rounded-xl font-bold tx-expense surface-2 border border-theme">Hapus</button>` : ''}
-            <button id="txSave" class="flex-1 py-2.5 rounded-xl font-bold btn-accent">Simpan</button>
-          </div>
-        </div>`);
+      let txType = ex ? ex.type : 'expense';
+      let calcExpr = ex ? String(ex.amount) : '0';
+      let selAcc = ex ? ex.accountId : (data.accounts[0]?.id || 'acc_kas');
+      let selToAcc = ex?.toAccountId || (data.accounts[1]?.id || data.accounts[0]?.id || 'acc_kas');
+      let selCat = ex?.categoryId || (data.categories.find(c => c.type === txType)?.id || data.categories[0]?.id);
+      let selDate = ex ? ex.date : toIso();
+      let selTime = ex?.time || toTimeNow();
+      let noteVal = ex?.note || '';
 
-      document.getElementById('txSave').addEventListener('click', () => {
-        const amt = Number(document.getElementById('txAmount').value);
-        if (!(amt > 0)) return showToast('Nominal harus lebih dari 0');
-        const payload = {
-          id: ex ? ex.id : uid('tx'),
-          type: document.getElementById('txType').value,
-          amount: amt,
-          categoryId: document.getElementById('txCat').value,
-          accountId: document.getElementById('txAcc').value,
-          date: document.getElementById('txDate').value,
-          note: document.getElementById('txNote').value.trim()
+      const safeEval = (expr) => {
+        try {
+          const clean = String(expr).replace(/×/g, '*').replace(/÷/g, '/').replace(/[^0-9+\-*/.]/g, '');
+          if (!clean) return 0;
+          const res = Function('"use strict";return (' + clean + ')')();
+          return isFinite(res) ? Math.round(res) : 0;
+        } catch { return 0; }
+      };
+
+      const renderTxScreen = () => {
+        const catsForType = data.categories.filter(c => c.type === (txType === 'transfer' ? 'expense' : txType));
+        if (txType !== 'transfer' && !catsForType.find(c => c.id === selCat)) {
+          selCat = catsForType[0]?.id || '';
+        }
+
+        document.getElementById('txFullscreenInner').innerHTML = `
+          <div class="header-bg px-4 h-14 flex items-center justify-between border-b border-theme shrink-0">
+            <button id="txBtnCancel" class="flex items-center gap-1.5 text-sm font-bold"><i data-lucide="x" class="w-5 h-5"></i> CANCEL</button>
+            <div class="flex items-center gap-2">
+              ${ex ? `<button id="txBtnDelete" class="px-3 py-1.5 rounded-full surface-2 text-xs font-bold tx-expense border border-theme">HAPUS</button>` : ''}
+              <button id="txBtnSave" class="flex items-center gap-1.5 px-4 py-1.5 rounded-full btn-accent text-xs font-extrabold"><i data-lucide="check" class="w-4 h-4"></i> SAVE</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 border-b border-theme header-bg text-xs font-extrabold shrink-0">
+            ${['income','expense','transfer'].map(tp => `
+              <button type="button" data-tx-tp="${tp}" class="py-3 uppercase ${txType === tp ? 'border-b-2 border-current tx-income' : 'muted'}">
+                ${txType === tp ? '● ' : ''}${tp}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="p-4 space-y-3 flex-1">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <div class="text-[11px] muted mb-1 font-semibold">${txType === 'transfer' ? 'From Account' : 'Account'}</div>
+                <select id="txSelAcc" class="w-full rounded-xl px-3 py-2.5 text-xs font-bold">
+                  ${data.accounts.map(a => `<option value="${a.id}" ${selAcc === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                ${txType === 'transfer' ? `
+                  <div class="text-[11px] muted mb-1 font-semibold">To Account</div>
+                  <select id="txSelToAcc" class="w-full rounded-xl px-3 py-2.5 text-xs font-bold">
+                    ${data.accounts.map(a => `<option value="${a.id}" ${selToAcc === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+                  </select>
+                ` : `
+                  <div class="text-[11px] muted mb-1 font-semibold">Category</div>
+                  <select id="txSelCat" class="w-full rounded-xl px-3 py-2.5 text-xs font-bold">
+                    ${catsForType.map(c => `<option value="${c.id}" ${selCat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+                  </select>
+                `}
+              </div>
+            </div>
+
+            <textarea id="txNoteArea" rows="2" placeholder="Add notes" class="w-full rounded-2xl px-3.5 py-2.5 text-sm">${esc(noteVal)}</textarea>
+
+            <div class="surface rounded-2xl border border-theme px-4 py-3 flex items-center justify-between gap-2">
+              <div id="calcDisplay" class="text-3xl font-extrabold tracking-tight truncate flex-1 text-right">${esc(calcExpr)}</div>
+              <button type="button" id="calcBackspace" class="p-2 muted"><i data-lucide="delete" class="w-6 h-6"></i></button>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" data-ck="+" class="calc-btn op">+</button>
+              <button type="button" data-ck="7" class="calc-btn">7</button>
+              <button type="button" data-ck="8" class="calc-btn">8</button>
+              <button type="button" data-ck="9" class="calc-btn">9</button>
+
+              <button type="button" data-ck="-" class="calc-btn op">−</button>
+              <button type="button" data-ck="4" class="calc-btn">4</button>
+              <button type="button" data-ck="5" class="calc-btn">5</button>
+              <button type="button" data-ck="6" class="calc-btn">6</button>
+
+              <button type="button" data-ck="×" class="calc-btn op">×</button>
+              <button type="button" data-ck="1" class="calc-btn">1</button>
+              <button type="button" data-ck="2" class="calc-btn">2</button>
+              <button type="button" data-ck="3" class="calc-btn">3</button>
+
+              <button type="button" data-ck="÷" class="calc-btn op">÷</button>
+              <button type="button" data-ck="0" class="calc-btn">0</button>
+              <button type="button" data-ck="000" class="calc-btn text-base">000</button>
+              <button type="button" data-ck="=" class="calc-btn eq">=</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 border-t border-theme header-bg shrink-0">
+            <input id="txDateInp" type="date" value="${selDate}" class="bg-transparent border-0 border-r border-theme rounded-none px-4 py-3 text-xs font-bold text-center" />
+            <input id="txTimeInp" type="time" value="${selTime}" class="bg-transparent border-0 rounded-none px-4 py-3 text-xs font-bold text-center" />
+          </div>
+        `;
+
+        if (window.lucide) lucide.createIcons();
+
+        const syncLocalFields = () => {
+          noteVal = document.getElementById('txNoteArea')?.value || '';
+          selAcc = document.getElementById('txSelAcc')?.value || selAcc;
+          if (txType === 'transfer') selToAcc = document.getElementById('txSelToAcc')?.value || selToAcc;
+          else selCat = document.getElementById('txSelCat')?.value || selCat;
+          selDate = document.getElementById('txDateInp')?.value || selDate;
+          selTime = document.getElementById('txTimeInp')?.value || selTime;
         };
-        if (ex) {
-          const idx = data.transactions.findIndex(t => t.id === ex.id);
-          if (idx >= 0) data.transactions[idx] = payload;
-        } else data.transactions.unshift(payload);
-        saveData(); closeModal(); renderAll();
-        showToast('Transaksi disimpan');
-      });
-      if (ex) {
-        document.getElementById('txDel').addEventListener('click', () => {
-          data.transactions = data.transactions.filter(t => t.id !== ex.id);
-          saveData(); closeModal(); renderAll();
-          showToast('Transaksi dihapus');
+
+        document.getElementById('txBtnCancel').addEventListener('click', closeTxModal);
+        document.querySelectorAll('[data-tx-tp]').forEach(b => b.addEventListener('click', () => {
+          syncLocalFields(); txType = b.dataset.txTp; renderTxScreen();
+        }));
+
+        document.getElementById('calcBackspace').addEventListener('click', () => {
+          calcExpr = calcExpr.length > 1 ? calcExpr.slice(0, -1) : '0';
+          document.getElementById('calcDisplay').textContent = calcExpr;
         });
-      }
+
+        document.querySelectorAll('[data-ck]').forEach(b => b.addEventListener('click', () => {
+          const k = b.dataset.ck;
+          if (k === '=') {
+            calcExpr = String(safeEval(calcExpr));
+          } else {
+            if (calcExpr === '0' && !['+','-','×','÷'].includes(k)) calcExpr = k === '000' ? '0' : k;
+            else calcExpr += k;
+          }
+          document.getElementById('calcDisplay').textContent = calcExpr;
+        }));
+
+        document.getElementById('txBtnSave').addEventListener('click', () => {
+          syncLocalFields();
+          const finalAmt = safeEval(calcExpr);
+          if (!(finalAmt > 0)) return showToast('Nominal harus lebih dari 0');
+          if (txType === 'transfer' && selAcc === selToAcc) return showToast('Dompet asal & tujuan tidak boleh sama');
+
+          const payload = {
+            id: ex ? ex.id : uid('tx'),
+            type: txType,
+            amount: finalAmt,
+            accountId: selAcc,
+            toAccountId: txType === 'transfer' ? selToAcc : undefined,
+            categoryId: txType === 'transfer' ? undefined : selCat,
+            date: selDate,
+            time: selTime,
+            note: noteVal.trim()
+          };
+          if (ex) {
+            const idx = data.transactions.findIndex(t => t.id === ex.id);
+            if (idx >= 0) data.transactions[idx] = payload;
+          } else data.transactions.unshift(payload);
+
+          saveData(); closeTxModal(); renderAll(); showToast('Transaksi disimpan');
+        });
+
+        const delBtn = document.getElementById('txBtnDelete');
+        if (delBtn) delBtn.addEventListener('click', () => {
+          data.transactions = data.transactions.filter(t => t.id !== ex.id);
+          saveData(); closeTxModal(); renderAll(); showToast('Transaksi dihapus');
+        });
+      };
+
+      renderTxScreen();
+      document.getElementById('txFullscreenModal').classList.add('open');
     }
 
     function renderAll() {
       document.getElementById('periodLabel').textContent = `${MONTHS_EN[currentDate.getMonth()]}, ${currentDate.getFullYear()}`;
-      document.getElementById('periodBar').classList.toggle('hidden', !['records','iuran','analysis'].includes(activeTab));
+      document.getElementById('periodBar').classList.toggle('hidden', !['records','iuran','denda','analysis'].includes(activeTab));
       document.querySelectorAll('.tab-view').forEach(s => s.classList.add('hidden'));
       document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
       ({
         records: () => { document.getElementById('tabRecords').classList.remove('hidden'); renderRecords(); },
         iuran: () => { document.getElementById('tabIuran').classList.remove('hidden'); renderIuran(); },
+        denda: () => { document.getElementById('tabDenda').classList.remove('hidden'); renderDenda(); },
         analysis: () => { document.getElementById('tabAnalysis').classList.remove('hidden'); renderAnalysis(); },
         accounts: () => { document.getElementById('tabAccounts').classList.remove('hidden'); renderAccounts(); },
         categories: () => { document.getElementById('tabCategories').classList.remove('hidden'); renderCategories(); }
@@ -881,35 +1554,26 @@
             const submitBtn = document.getElementById('btnDoEmailLogin');
             if (!email || !pass) {
               errBox.textContent = 'Email dan password wajib diisi.';
-              errBox.classList.remove('hidden');
-              return;
+              errBox.classList.remove('hidden'); return;
             }
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Memeriksa...';
+            submitBtn.disabled = true; submitBtn.textContent = 'Memeriksa...';
             errBox.classList.add('hidden');
             firebaseAuth.signInWithEmailAndPassword(email, pass)
-              .then(cred => {
-                closeModal();
-                showToast('Berhasil login: ' + cred.user.email);
-              })
+              .then(cred => { closeModal(); showToast('Berhasil login: ' + cred.user.email); })
               .catch(err => {
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Masuk';
+                submitBtn.disabled = false; submitBtn.textContent = 'Masuk';
                 let msg = err.message || err.code;
                 if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
                   msg = 'Email atau password salah. Pastikan akun sudah dibuat di Firebase Users.';
                 } else if (err.code === 'auth/operation-not-allowed') {
                   msg = 'Metode Email/Password belum diaktifkan di Firebase Console.';
                 }
-                errBox.textContent = msg;
-                errBox.classList.remove('hidden');
+                errBox.textContent = msg; errBox.classList.remove('hidden');
               });
           };
 
           document.getElementById('btnDoEmailLogin').addEventListener('click', submitLogin);
-          document.getElementById('loginPass').addEventListener('keydown', e => {
-            if (e.key === 'Enter') submitLogin();
-          });
+          document.getElementById('loginPass').addEventListener('keydown', e => { if (e.key === 'Enter') submitLogin(); });
         };
         btnLogout.onclick = () => firebaseAuth.signOut();
 
@@ -917,7 +1581,7 @@
         if (unsubSnap) unsubSnap();
         unsubSnap = docRef.onSnapshot(doc => {
           if (doc.exists && doc.data()?.data) {
-            data = doc.data().data;
+            data = migrateData(doc.data().data);
             saveData(true);
             renderAll();
           }
@@ -925,23 +1589,20 @@
 
         firebaseAuth.onAuthStateChanged(user => {
           if (!user) {
-            currentUserEmail = null;
-            isAdmin = false;
-            btnLogin.classList.remove('hidden');
-            btnLogout.classList.add('hidden');
+            currentUserEmail = null; isAdmin = false;
+            btnLogin.classList.remove('hidden'); btnLogout.classList.add('hidden');
             statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span><span>Online • Mode Lihat Saja</span>`;
             updateAuthUI(); renderAll(); return;
           }
           currentUserEmail = (user.email || '').toLowerCase();
           const admins = [APP_CONFIG.superAdmin.toLowerCase(), ...(data.admins || []).map(e => e.toLowerCase())];
           isAdmin = admins.includes(currentUserEmail);
-          btnLogin.classList.add('hidden');
-          btnLogout.classList.remove('hidden');
+          btnLogin.classList.add('hidden'); btnLogout.classList.remove('hidden');
           statusEl.innerHTML = `<span class="w-2 h-2 rounded-full ${isAdmin ? 'bg-green-500' : 'bg-blue-500'} shrink-0"></span><span>${isAdmin ? 'Admin Aktif' : 'Lihat Saja'}</span>`;
           updateAuthUI(); renderAll();
         });
       }).catch(() => {
-        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span><span>Mode Lokal</span>`;
+        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span><span>Mode Lokal (offline)</span>`;
       });
     }
 
@@ -974,10 +1635,10 @@
           <div class="p-5">
             <div class="font-bold text-base mb-3">Pilih Tema</div>
             <div class="grid grid-cols-2 gap-2">
-              ${THEMES.map(t => `<button data-th="${t.id}" class="p-2.5 rounded-xl border border-theme surface text-left text-xs font-bold">${t.name}</button>`).join('')}
+              ${THEMES.map(t => `<button data-th="${t.id}" class="p-2.5 rounded-xl border border-theme surface text-left text-xs font-bold flex items-center gap-2"><span class="flex gap-0.5">${t.swatch.map(sw => `<span class="w-3 h-3 rounded-full" style="background:${sw};"></span>`).join('')}</span>${t.name}</button>`).join('')}
             </div>
           </div>`);
-        document.querySelectorAll('[data-th]').forEach(b => b.addEventListener('click', () => { applyTheme(b.dataset.th); closeModal(); showToast('Tema diubah'); }));
+        document.querySelectorAll('[data-th]').forEach(b => b.addEventListener('click', () => { applyTheme(b.dataset.th); closeModal(); renderAll(); showToast('Tema diubah'); }));
       });
 
       document.getElementById('menuAdmins').addEventListener('click', () => {
@@ -1003,16 +1664,46 @@
 
       document.getElementById('menuExportCsv').addEventListener('click', () => {
         closeD();
-        const rows = [['Tanggal','Tipe','Kategori','Dompet','Nominal','Catatan']];
-        data.transactions.forEach(t => rows.push([t.date, t.type, getCategory(t.categoryId)?.name || '', getAccount(t.accountId)?.name || '', t.amount, t.note || '']));
-        const blob = new Blob([rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const rows = [['Tanggal','Jam','Tipe','Kategori','Dompet','Tujuan','Nominal','Catatan']];
+        data.transactions.forEach(t => rows.push([t.date, t.time || '', t.type, getCategory(t.categoryId)?.name || '', getAccount(t.accountId)?.name || '', getAccount(t.toAccountId)?.name || '', t.amount, t.note || '']));
+        const blob = new Blob([rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'iuran-gorengan-upg.csv'; a.click();
       });
 
       document.getElementById('menuBackupRestore').addEventListener('click', () => {
         closeD();
-        const blob = new Blob([JSON.stringify({ app: APP_CONFIG.name, data }, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'iuran-gorengan-backup.json'; a.click();
+        openModal(`
+          <div class="p-5 space-y-3 text-sm">
+            <div class="font-bold text-base">Backup &amp; Restore Data</div>
+            <p class="text-xs muted">Backup JSON dari versi lama tetap terbaca otomatis di versi v3.0.0 ini.</p>
+            <button id="btnDoBackup" class="w-full py-2.5 rounded-xl font-bold btn-accent">Download Backup JSON</button>
+            <button id="btnDoRestore" class="w-full py-2.5 rounded-xl font-bold surface-2 border border-theme">Upload / Restore JSON</button>
+          </div>`);
+        document.getElementById('btnDoBackup').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify({ app: APP_CONFIG.name, version: APP_CONFIG.version, data }, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'iuran-gorengan-backup.json'; a.click();
+        });
+        document.getElementById('btnDoRestore').addEventListener('click', () => {
+          document.getElementById('restoreFileInput').click();
+        });
+      });
+
+      document.getElementById('restoreFileInput').addEventListener('change', (e) => {
+        const file = e.target.files?.[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            const rawData = parsed.data ? parsed.data : parsed;
+            data = migrateData(rawData);
+            saveData(); closeModal(); renderAll();
+            showToast('Backup berhasil di-restore!');
+          } catch {
+            showToast('File JSON tidak valid');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
       });
     });
   </script>
