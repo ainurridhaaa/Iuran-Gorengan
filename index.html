@@ -851,25 +851,67 @@
         isFirebaseReady = true;
 
         btnLogin.onclick = () => {
-          const prov = new window.firebase.auth.GoogleAuthProvider();
-          prov.setCustomParameters({ prompt: 'select_account' });
-          statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span><span>Mengalihkan ke Google...</span>`;
-          firebaseAuth.signInWithRedirect(prov).catch(err => {
-            showToast('Gagal login: ' + (err.message || err.code));
-            statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 shrink-0"></span><span>Error Login</span>`;
+          openModal(`
+            <div class="p-5 space-y-3 text-sm">
+              <div class="flex items-center justify-between">
+                <div class="font-bold text-base">Login Admin</div>
+                <button onclick="closeModal()" class="p-1 muted"><i data-lucide="x" class="w-5 h-5"></i></button>
+              </div>
+              <p class="text-xs muted">Masuk menggunakan email dan password admin yang terdaftar di Firebase Authentication.</p>
+              <div>
+                <label class="block text-xs font-semibold muted mb-1">Email Admin</label>
+                <input id="loginEmail" type="email" value="${APP_CONFIG.superAdmin}" placeholder="email@gmail.com" class="w-full rounded-xl px-3.5 py-2.5 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold muted mb-1">Password</label>
+                <input id="loginPass" type="password" placeholder="Masukkan password" class="w-full rounded-xl px-3.5 py-2.5 text-sm" />
+              </div>
+              <div id="loginErrMsg" class="hidden text-xs font-semibold tx-expense"></div>
+              <div class="flex gap-2 pt-1">
+                <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl font-bold surface-2 border border-theme">Batal</button>
+                <button id="btnDoEmailLogin" class="flex-1 py-2.5 rounded-xl font-bold btn-accent">Masuk</button>
+              </div>
+            </div>
+          `);
+
+          const submitLogin = () => {
+            const email = document.getElementById('loginEmail').value.trim();
+            const pass = document.getElementById('loginPass').value;
+            const errBox = document.getElementById('loginErrMsg');
+            const submitBtn = document.getElementById('btnDoEmailLogin');
+            if (!email || !pass) {
+              errBox.textContent = 'Email dan password wajib diisi.';
+              errBox.classList.remove('hidden');
+              return;
+            }
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Memeriksa...';
+            errBox.classList.add('hidden');
+            firebaseAuth.signInWithEmailAndPassword(email, pass)
+              .then(cred => {
+                closeModal();
+                showToast('Berhasil login: ' + cred.user.email);
+              })
+              .catch(err => {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Masuk';
+                let msg = err.message || err.code;
+                if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+                  msg = 'Email atau password salah. Pastikan akun sudah dibuat di Firebase Users.';
+                } else if (err.code === 'auth/operation-not-allowed') {
+                  msg = 'Metode Email/Password belum diaktifkan di Firebase Console.';
+                }
+                errBox.textContent = msg;
+                errBox.classList.remove('hidden');
+              });
+          };
+
+          document.getElementById('btnDoEmailLogin').addEventListener('click', submitLogin);
+          document.getElementById('loginPass').addEventListener('keydown', e => {
+            if (e.key === 'Enter') submitLogin();
           });
         };
         btnLogout.onclick = () => firebaseAuth.signOut();
-
-        firebaseAuth.getRedirectResult()
-          .then(result => {
-            if (result && result.user) {
-              showToast('Berhasil login: ' + result.user.email);
-            }
-          })
-          .catch(err => {
-            showToast('Error Redirect: ' + (err.code || err.message));
-          });
 
         const docRef = firebaseDb.collection('kas_gorengan').doc('main_state');
         if (unsubSnap) unsubSnap();
