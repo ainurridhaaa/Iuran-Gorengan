@@ -852,7 +852,7 @@
 
         btnLogin.onclick = () => {
           const prov = new window.firebase.auth.GoogleAuthProvider();
-          firebaseAuth.signInWithPopup(prov).catch(() => firebaseAuth.signInWithRedirect(prov));
+          firebaseAuth.signInWithRedirect(prov);
         };
         btnLogout.onclick = () => firebaseAuth.signOut();
 
