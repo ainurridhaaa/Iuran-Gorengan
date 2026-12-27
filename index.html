@@ -852,9 +852,24 @@
 
         btnLogin.onclick = () => {
           const prov = new window.firebase.auth.GoogleAuthProvider();
-          firebaseAuth.signInWithRedirect(prov);
+          prov.setCustomParameters({ prompt: 'select_account' });
+          statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span><span>Mengalihkan ke Google...</span>`;
+          firebaseAuth.signInWithRedirect(prov).catch(err => {
+            showToast('Gagal login: ' + (err.message || err.code));
+            statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 shrink-0"></span><span>Error Login</span>`;
+          });
         };
         btnLogout.onclick = () => firebaseAuth.signOut();
+
+        firebaseAuth.getRedirectResult()
+          .then(result => {
+            if (result && result.user) {
+              showToast('Berhasil login: ' + result.user.email);
+            }
+          })
+          .catch(err => {
+            showToast('Error Redirect: ' + (err.code || err.message));
+          });
 
         const docRef = firebaseDb.collection('kas_gorengan').doc('main_state');
         if (unsubSnap) unsubSnap();
